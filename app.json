@@ -1,6 +1,8 @@
 {
   "expo": {
     "name": "Item-Nesia",
+    "owner": "organization-j",
+    "description": "Small Wonders · Remember where you put things with photos, places and folders.",
     "slug": "Item-Nesia",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -35,6 +37,11 @@
         }
       ],
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "cccf9cd5-90bb-4c6c-9144-2d0e4a08640d"
+      }
+    }
   }
 }
