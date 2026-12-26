@@ -87,9 +87,14 @@ export function ItemBrowser({
     includeDescendants: !scopeFolderId,
     includeSubplaces: true,
     includeSubfolders: !scopeFolderId,
-    sort: initialText ? 'relevance' : 'recent',
+    sort: 'recent',
     layout: forceList ? 'list' : data.settings.defaultItemsView,
   });
+  const rememberView =
+    !scopePlaceId && !scopeFolderId && initialView === 'all' && !autoFocus;
+  const searching = !!query.text.trim();
+  const [searchSort, setSearchSort] =
+    useState<InventoryQuery['sort']>('relevance');
   const [groupBy, setGroupBy] = useState<GroupBy>(
     scopePlaceId || scopeFolderId
       ? 'items'
@@ -97,6 +102,7 @@ export function ItemBrowser({
   );
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [sortOpen, setSortOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
   const [anchor, setAnchor] = useState<{
     x: number;
     y: number;
@@ -105,17 +111,26 @@ export function ItemBrowser({
   const [trashed, setTrashed] = useState<Item>();
   const [error, setError] = useState<string>();
   const toolbar = useRef<ComponentRef<typeof View>>(null);
-  const change = (patch: Partial<InventoryQuery>) =>
+  const change = (patch: Partial<InventoryQuery>) => {
+    if (!patch.layout) setCollapsed({});
+    if (patch.text !== undefined && !patch.text.trim())
+      setSearchSort('relevance');
     setQuery((previous) => ({ ...previous, ...patch }));
+  };
   const effective = {
     ...query,
+    sort: searching ? searchSort : query.sort,
     placeId: scopePlaceId ?? query.placeId,
     folderId: scopeFolderId ?? query.folderId,
   };
   const items = queryInventory(data, effective);
   const columns =
     query.layout === 'list' || width < 350 || fontScale > 1.3 ? 1 : 2;
-  const groups = groupInventory(items, data, groupBy);
+  const groups =
+    groupBy === 'items' ? [] : groupInventory(items, data, groupBy);
+  const allCollapsed = groups.every(
+    (group) => collapsed[`${groupBy}:${group.id}`],
+  );
   const rows: Row[] = [];
   if (
     groupBy === 'items' &&
@@ -147,7 +162,6 @@ export function ItemBrowser({
     }
   const reset = () =>
     change({
-      view: initialView === 'trash' ? 'trash' : 'all',
       category: undefined,
       placeId: undefined,
       folderId: undefined,
@@ -185,11 +199,13 @@ export function ItemBrowser({
   if (
     effective.folderId &&
     effective.folderId !== 'unfiled' &&
-    !(query.includeSubfolders ?? query.includeDescendants)
+    query.includeSubfolders !== !scopeFolderId
   )
     chips.push({
-      label: 'Direct folder only',
-      clear: () => change({ includeSubfolders: true }),
+      label: query.includeSubfolders
+        ? 'Includes subfolders'
+        : 'Direct folder only',
+      clear: () => change({ includeSubfolders: !scopeFolderId }),
     });
   const run = (work: Promise<unknown>) => {
     setError(undefined);
@@ -199,9 +215,7 @@ export function ItemBrowser({
     <View style={{ flex: 1, gap: 12 }}>
       <SearchBox
         value={query.text}
-        onChangeText={(text) =>
-          change({ text, sort: text.trim() ? 'relevance' : query.sort })
-        }
+        onChangeText={(text) => change({ text })}
         placeholder={
           scopePlaceId || scopeFolderId ? 'Search here…' : 'Find an item…'
         }
@@ -224,9 +238,10 @@ export function ItemBrowser({
             {header}
             {initialView !== 'trash' && (
               <SegmentedChoice
+                compact
                 value={query.view}
                 options={[
-                  { value: 'all', label: 'All Active' },
+                  { value: 'all', label: 'Active' },
                   {
                     value: 'favorites',
                     label: 'Starred',
@@ -275,58 +290,56 @@ export function ItemBrowser({
                 style={{ minHeight: 44, justifyContent: 'center' }}
               >
                 <Copy style={{ fontSize: 12 }}>
-                  {sorts.find((sort) => sort.value === query.sort)?.label} ▾
+                  {sorts.find((sort) => sort.value === effective.sort)?.label} ▾
                 </Copy>
               </Pressable>
             </View>
-            <SegmentedChoice
-              value={query.layout}
-              options={[
-                { value: 'grid', label: 'Grid', icon: 'grid-outline' },
-                { value: 'list', label: 'List', icon: 'list-outline' },
-              ]}
-              onChange={(layout) =>
-                change({ layout: layout as InventoryQuery['layout'] })
-              }
-            />
-            <Copy muted style={{ fontSize: 12 }}>
-              View by
-            </Copy>
-            <ScrollView
-              horizontal
-              style={{ flexGrow: 0 }}
-              contentContainerStyle={{ gap: 8 }}
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 8,
+                alignItems: 'center',
+              }}
             >
-              {groupChoices.map((choice) => (
-                <Pressable
-                  key={choice.value}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: groupBy === choice.value }}
-                  onPress={() => {
-                    setGroupBy(choice.value as GroupBy);
-                    setCollapsed({});
-                    run(
-                      repository.settings({
-                        inventoryGroupBy: choice.value as GroupBy,
-                      }),
-                    );
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Group items"
+                onPress={() => setGroupOpen(true)}
+                style={{
+                  flexGrow: 1,
+                  minHeight: 44,
+                  justifyContent: 'center',
+                  paddingHorizontal: 10,
+                  borderRadius: 12,
+                  backgroundColor: colors.soft,
+                }}
+              >
+                <Copy style={{ fontSize: 13 }}>
+                  {groupBy === 'items' ? 'Group by' : `Grouped by ${groupBy}`} ▾
+                </Copy>
+              </Pressable>
+              <View style={{ flexGrow: 1, minWidth: 152 }}>
+                <SegmentedChoice
+                  compact
+                  value={query.layout}
+                  options={[
+                    { value: 'grid', label: 'Grid', icon: 'grid-outline' },
+                    { value: 'list', label: 'List', icon: 'list-outline' },
+                  ]}
+                  onChange={(value) => {
+                    const layout = value as InventoryQuery['layout'];
+                    change({ layout });
+                    if (rememberView)
+                      run(repository.settings({ defaultItemsView: layout }));
                   }}
-                  style={{
-                    minHeight: 44,
-                    justifyContent: 'center',
-                    paddingHorizontal: 12,
-                    backgroundColor:
-                      groupBy === choice.value ? colors.soft : colors.surface,
-                    borderRadius: 12,
-                  }}
-                >
-                  <Copy>{choice.label}</Copy>
-                </Pressable>
-              ))}
-            </ScrollView>
+                />
+              </View>
+            </View>
             {!!chips.length && (
               <ScrollView
                 horizontal
+                showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ gap: 8 }}
                 keyboardShouldPersistTaps="handled"
               >
@@ -365,7 +378,7 @@ export function ItemBrowser({
                 ? ` · ${effective.folderId === 'unfiled' ? 'Unfiled' : folderPath(effective.folderId, data.folders)}${effective.folderId !== 'unfiled' ? (query.includeSubfolders ? ' including subfolders' : ' directly here') : ''}`
                 : ''}
             </Copy>
-            {(scopePlaceId || scopeFolderId) && (
+            {(scopePlaceId || scopeFolderId) && searching && (
               <Button
                 secondary
                 title="Search everywhere"
@@ -377,28 +390,28 @@ export function ItemBrowser({
                 }
               />
             )}
-            {groupBy !== 'items' && !!groups.length && (
-              <View style={s.row}>
-                {['Expand all', 'Collapse all'].map((title, index) => (
-                  <Pressable
-                    key={title}
-                    accessibilityRole="button"
-                    onPress={() =>
-                      setCollapsed(
-                        Object.fromEntries(
+            {groups.length > 1 && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  setCollapsed(
+                    allCollapsed
+                      ? {}
+                      : Object.fromEntries(
                           groups.map((group) => [
                             `${groupBy}:${group.id}`,
-                            index === 1,
+                            true,
                           ]),
                         ),
-                      )
-                    }
-                    style={{ minHeight: 44, justifyContent: 'center' }}
-                  >
-                    <Copy style={{ fontSize: 12 }}>{title}</Copy>
-                  </Pressable>
-                ))}
-              </View>
+                  )
+                }
+                style={{ minHeight: 44, justifyContent: 'center' }}
+              >
+                <Copy style={{ fontSize: 12 }}>
+                  {allCollapsed ? 'Expand all' : 'Collapse all'} ·{' '}
+                  {groups.length} {groupBy}
+                </Copy>
+              </Pressable>
             )}
             {initialView === 'trash' && !!items.length && (
               <Button
@@ -476,21 +489,32 @@ export function ItemBrowser({
           <View style={{ gap: 12 }}>
             <Empty
               title={
-                initialView === 'trash'
-                  ? 'Trash is empty.'
-                  : 'No matching items here.'
+                query.text.trim() || chips.length
+                  ? 'No matching items'
+                  : initialView === 'trash'
+                    ? 'Trash is empty.'
+                    : 'No matching items here.'
               }
               message={
-                initialView === 'trash'
-                  ? 'Deleted items stay here until you restore or permanently remove them.'
-                  : (emptyMessage ??
-                    'Try resetting filters, or remember a new item. Organization is optional.')
+                query.text.trim() || chips.length
+                  ? 'Try clearing the search or adjusting your filters.'
+                  : initialView === 'trash'
+                    ? 'Deleted items stay here until you restore or permanently remove them.'
+                    : (emptyMessage ??
+                      'Try resetting filters, or remember a new item. Organization is optional.')
               }
             />
+            {!!query.text.trim() && (
+              <Button
+                secondary
+                title="Clear search"
+                onPress={() => change({ text: '' })}
+              />
+            )}
             {!!chips.length && (
               <Button secondary title="Reset filters" onPress={reset} />
             )}
-            {initialView !== 'trash' && (
+            {query.view === 'all' && !query.text.trim() && !chips.length && (
               <Button
                 title="Remember an item"
                 onPress={onAdd ?? (() => router.push('/capture'))}
@@ -518,11 +542,35 @@ export function ItemBrowser({
         />
       )}
       <ChoiceSheet
+        visible={groupOpen}
+        title="Group items"
+        options={[
+          { value: 'items', label: 'No grouping' },
+          ...groupChoices.slice(1),
+        ]}
+        selected={groupBy}
+        onSelect={(value) => {
+          const grouping = value as GroupBy;
+          setGroupBy(grouping);
+          setCollapsed({});
+          if (rememberView) {
+            run(repository.settings({ inventoryGroupBy: grouping }));
+          }
+        }}
+        onClose={() => setGroupOpen(false)}
+      />
+      <ChoiceSheet
         visible={sortOpen}
         title="Sort items"
-        options={sorts}
-        selected={query.sort}
-        onSelect={(sort) => change({ sort: sort as InventoryQuery['sort'] })}
+        options={
+          searching ? sorts : sorts.filter((sort) => sort.value !== 'relevance')
+        }
+        selected={effective.sort}
+        onSelect={(value) => {
+          const sort = value as InventoryQuery['sort'];
+          if (searching) setSearchSort(sort);
+          else change({ sort });
+        }}
         onClose={() => setSortOpen(false)}
       />
     </View>

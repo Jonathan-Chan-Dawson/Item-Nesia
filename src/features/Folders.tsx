@@ -241,8 +241,7 @@ export function Folders({
         onClose={() => setExisting(false)}
         onSelect={(itemId) => {
           const item = data.items.find((i) => i.id === itemId);
-          if (item)
-            run(repository.saveItem({ ...item, folderId: id }, item.id));
+          if (item) run(repository.setItemFolder(item.id, id));
         }}
       />
     </Screen>

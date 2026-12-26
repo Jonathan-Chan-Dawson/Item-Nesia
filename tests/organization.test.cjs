@@ -358,3 +358,27 @@ test('invalid folder changes leave published and persisted data intact and later
   );
   assert.deepEqual(env.data().history, before.history);
 });
+
+test('quick filing changes only the folder and rejects unavailable destinations', async () => {
+  const env = await setup();
+  await env.repo.updateItem(env.spoon, { isFavorite: false });
+  const before = await env.repo.snapshot();
+  await env.repo.setItemFolder(env.spoon, env.kit);
+  const filed = await env.repo.snapshot();
+  const original = before.items.find((item) => item.id === env.spoon);
+  assert.deepEqual(
+    filed.items.find((item) => item.id === env.spoon),
+    {
+      ...original,
+      folderId: env.kit,
+    },
+  );
+  assert.deepEqual(filed.history, before.history);
+  await assert.rejects(
+    env.repo.setItemFolder(env.spoon, 'missing'),
+    /folder no longer exists/,
+  );
+  assert.deepEqual(await env.repo.snapshot(), filed);
+  await env.repo.setItemFolder(env.spoon);
+  assert.deepEqual(await env.repo.snapshot(), before);
+});

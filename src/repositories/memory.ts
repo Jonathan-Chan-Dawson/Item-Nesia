@@ -194,6 +194,17 @@ export class MemoryRepository {
     });
   }
 
+  setItemFolder(itemId: string, folderId?: string) {
+    return this.mutate((data) => {
+      const item = data.items.find((entry) => entry.id === itemId);
+      if (!item || item.deletedAt) throw new Error('This item is unavailable.');
+      if (folderId && !data.folders.some((folder) => folder.id === folderId)) {
+        throw new Error('That folder no longer exists.');
+      }
+      item.folderId = folderId;
+    });
+  }
+
   updateItem(
     id: string,
     patch: Partial<Pick<Item, 'isFavorite' | 'isArchived'>>,

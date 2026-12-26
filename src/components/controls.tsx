@@ -306,8 +306,10 @@ export function SegmentedChoice({
   options,
   value,
   onChange,
+  compact = false,
 }: {
   options: Choice[];
+  compact?: boolean;
   value: string;
   onChange(value: string): void;
 }) {
@@ -317,7 +319,7 @@ export function SegmentedChoice({
       style={{
         flexDirection: 'row',
         gap: 4,
-        padding: 5,
+        padding: compact ? 2 : 5,
         borderRadius: 17,
         backgroundColor: colors.subtle,
       }}
@@ -331,7 +333,8 @@ export function SegmentedChoice({
           onPress={() => onChange(option.value)}
           style={({ pressed }) => ({
             flex: 1,
-            minHeight: 52,
+            minHeight: compact ? 44 : 52,
+            flexDirection: compact ? 'row' : 'column',
             borderRadius: 12,
             alignItems: 'center',
             justifyContent: 'center',
@@ -347,7 +350,7 @@ export function SegmentedChoice({
           {option.icon && (
             <Icon
               name={option.icon}
-              size={20}
+              size={compact ? 15 : 20}
               color={value === option.value ? colors.primary : colors.secondary}
             />
           )}

@@ -334,7 +334,7 @@ export default function ItemDetails() {
         onSelect={(folderId) =>
           run(
             repository
-              .saveItem({ ...item, folderId: folderId || undefined }, id)
+              .setItemFolder(id, folderId || undefined)
               .then(() =>
                 setNotice('Folder updated. Physical location unchanged.'),
               ),
