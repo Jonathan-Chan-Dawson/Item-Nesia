@@ -62,6 +62,7 @@ export default function About() {
         recorded.
       </Copy>
       <Copy muted>Item-Nesia · 1.0.0 · Offline-first</Copy>
+      <Copy muted>Made by Organization J</Copy>
     </Screen>
   );
 }

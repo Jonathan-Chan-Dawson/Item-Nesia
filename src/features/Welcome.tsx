@@ -113,6 +113,9 @@ export function Welcome() {
       <Copy muted style={{ textAlign: 'center', fontSize: 12 }}>
         The demo is separate from your saved belongings.
       </Copy>
+      <Copy muted style={{ textAlign: 'center', fontSize: 12 }}>
+        Made by Organization J
+      </Copy>
     </Screen>
   );
 }
